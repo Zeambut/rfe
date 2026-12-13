@@ -1,0 +1,29 @@
+1 ICON "rfe.ico"
+
+1 VERSIONINFO
+FILEVERSION     0,1,0,0
+PRODUCTVERSION  0,1,0,0
+FILEFLAGSMASK   0x3fL
+FILEFLAGS       0x0L
+FILEOS          0x40004L
+FILETYPE        0x1L
+FILESUBTYPE     0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName",      "RFE Project"
+            VALUE "FileDescription",  "RFE - Rust File Explorer"
+            VALUE "FileVersion",      "0.1.0"
+            VALUE "InternalName",     "rfe.exe"
+            VALUE "OriginalFilename", "rfe.exe"
+            VALUE "ProductName",      "RFE - Rust File Explorer"
+            VALUE "ProductVersion",   "0.1.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

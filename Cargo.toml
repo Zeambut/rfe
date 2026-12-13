@@ -1,0 +1,58 @@
+[package]
+name = "rfe"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "RFE (Rust File Explorer) - Fast GPU-accelerated File Explorer built with Rust and GPUI"
+
+[dependencies]
+gpui = "0.3.0"
+gpui_platform = "0.3.0"
+dirs = "6"
+chrono = "0.4"
+trash = "5"
+open = "5"
+image = { version = "0.25", default-features = false, features = ["png"] }
+flate2 = { version = "1", optional = true }
+anyhow = { version = "1", optional = true }
+
+[target.'cfg(windows)'.dependencies]
+windows-registry = "0.6"
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_DataExchange",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[features]
+default = []
+installer = ["dep:flate2", "dep:anyhow"]
+
+[[bin]]
+name = "rfe"
+path = "src/main.rs"
+
+[[bin]]
+name = "rfe-setup"
+path = "src/setup_main.rs"
+required-features = ["installer"]
+
+[profile.dev]
+debug = 0
+
+[profile.fast]
+inherits = "release"
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+debug = 0
