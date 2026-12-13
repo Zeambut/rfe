@@ -37,8 +37,6 @@ fn to_hex(bytes: &[u8]) -> String {
     s
 }
 
-// --- Pure Rust SHA-256 (FIPS 180-4) ---
-
 struct Sha256 {
     state: [u32; 8],
     buf: [u8; 64],
@@ -169,8 +167,6 @@ impl Sha256 {
         out
     }
 }
-
-// --- Pure Rust MD5 (RFC 1321) ---
 
 struct Md5 {
     state: [u32; 4],

@@ -1,7 +1,5 @@
 use std::path::PathBuf;
 
-/// Write file paths to the Windows OS clipboard in CF_HDROP format so users can
-/// Ctrl+V directly into Windows Explorer, Desktop, Discord, WhatsApp, Chrome, etc.
 pub fn set_clipboard_files(paths: &[PathBuf], is_cut: bool) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     {
@@ -23,7 +21,6 @@ pub fn set_clipboard_files(paths: &[PathBuf], is_cut: bool) -> Result<(), String
             return Ok(());
         }
 
-        // Build UTF-16 double-null-terminated file list
         let mut wide_list: Vec<u16> = Vec::new();
         for p in paths {
             wide_list.extend(p.as_os_str().encode_wide());
@@ -77,7 +74,6 @@ pub fn set_clipboard_files(paths: &[PathBuf], is_cut: bool) -> Result<(), String
                 return Err("SetClipboardData(CF_HDROP) failed".to_string());
             }
 
-            // Set Preferred DropEffect (DROPEFFECT_COPY = 1, DROPEFFECT_MOVE = 2)
             let fmt_name: Vec<u16> = "Preferred DropEffect\0".encode_utf16().collect();
             let effect_fmt = RegisterClipboardFormatW(PCWSTR(fmt_name.as_ptr()));
             if effect_fmt != 0 {
@@ -111,9 +107,6 @@ pub fn set_clipboard_files(paths: &[PathBuf], is_cut: bool) -> Result<(), String
     }
 }
 
-/// Read file paths from the Windows OS clipboard (CF_HDROP) so users can
-/// Ctrl+C in Windows Explorer / Desktop and Ctrl+V directly into RFE.
-/// Returns Some((paths, is_cut)) if CF_HDROP is present.
 pub fn get_clipboard_files() -> Option<(Vec<PathBuf>, bool)> {
     #[cfg(target_os = "windows")]
     {

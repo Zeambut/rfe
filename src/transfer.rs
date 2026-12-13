@@ -99,7 +99,6 @@ fn run_transfer(
     let started = Instant::now();
     let mut bytes_done: u64 = 0;
     let mut last_ui_update = Instant::now();
-    // Single reusable 4 MB buffer for the entire transfer job (minimizes syscalls & heap churn)
     let mut io_buf = vec![0u8; 4 * 1024 * 1024];
 
     for src in sources {
@@ -111,7 +110,6 @@ fn run_transfer(
             return;
         }
 
-        // Prevent moving/copying a folder into itself
         if src.is_dir() && dest_dir.starts_with(&src) {
             if let Ok(mut s) = state.lock() {
                 s.error = Some("Cannot copy or move a folder into itself".to_string());
@@ -129,7 +127,6 @@ fn run_transfer(
             s.current_file = file_name.to_string_lossy().to_string();
         }
 
-        // Fast atomic rename for same-volume move
         if is_move && fs::rename(&src, &dest).is_ok() {
             if let Ok(mut s) = state.lock() {
                 s.completed_moves.push((src.clone(), dest.clone()));
@@ -266,7 +263,6 @@ fn copy_file_stream(
     let src_len = reader.metadata().map(|m| m.len()).unwrap_or(0);
     let mut writer = File::create(dst).map_err(|e| format!("Create failed: {}", e))?;
 
-    // Pre-allocate destination size on NTFS to reduce fragmentation and sustain NVMe write speed
     if src_len > 0 {
         let _ = writer.set_len(src_len);
     }
@@ -286,7 +282,6 @@ fn copy_file_stream(
             .map_err(|e| format!("Write failed: {}", e))?;
         *bytes_done = bytes_done.saturating_add(n as u64);
 
-        // Throttle progress mutex updates to ~20 Hz so transfer runs at full I/O speed
         if last_ui_update.elapsed() >= Duration::from_millis(50) {
             *last_ui_update = Instant::now();
             update_progress(state, *bytes_done, started);

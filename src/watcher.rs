@@ -41,7 +41,6 @@ impl DirWatcher {
 impl Drop for DirWatcher {
     fn drop(&mut self) {
         self.stop_flag.store(true, Ordering::Release);
-        // Thread exits within <= 400ms wait timeout; detach cleanly so UI never blocks
         let _ = self.handle.take();
     }
 }

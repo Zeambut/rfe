@@ -304,7 +304,6 @@ fn run_parallel_search(
                     break;
                 }
 
-                // Pop next directory from shared work queue
                 let next_dir = {
                     let (lock, cv) = &*q;
                     let mut g = lock.lock().unwrap();
@@ -345,8 +344,6 @@ fn run_parallel_search(
                         };
                         local_scanned += 1;
 
-                        // ZERO-SYSCALL on Windows: DirEntry::file_type & DirEntry::metadata read
-                        // directly from cached WIN32_FIND_DATAW (unlike fs::symlink_metadata!).
                         let Ok(ft) = entry.file_type() else {
                             continue;
                         };
@@ -355,7 +352,6 @@ fn run_parallel_search(
 
                         let name = entry.file_name().to_string_lossy().to_string();
 
-                        // Fast hidden/protected check using cached DirEntry::metadata (no extra syscall on Windows)
                         let cached_meta = entry.metadata().ok();
                         if !show_super_hidden && fs_ops::is_protected_os_entry(cached_meta.as_ref())
                         {
@@ -366,13 +362,11 @@ fn run_parallel_search(
                             continue;
                         }
 
-                        // Enqueue non-symlink subdirectories
                         if is_dir && !is_symlink && depth < MAX_DEPTH && !should_skip_noisy_name(&name)
                         {
                             local_subdirs.push((entry.path(), depth + 1));
                         }
 
-                        // Match filename BEFORE constructing FileEntry
                         let ext = if is_dir {
                             String::new()
                         } else {
@@ -419,7 +413,6 @@ fn run_parallel_search(
                     }
                 }
 
-                // Batch push discovered subdirs & mark worker idle
                 {
                     let (lock, cv) = &*q;
                     let mut g = lock.lock().unwrap();
@@ -433,13 +426,11 @@ fn run_parallel_search(
                     }
                 }
 
-                // Flush scanned count atomically
                 if local_scanned > 0 {
                     scanned_w.fetch_add(local_scanned, Ordering::Relaxed);
                     local_scanned = 0;
                 }
 
-                // Merge local matches into shared results
                 let had_matches = !local_matches.is_empty();
                 if had_matches {
                     if let Ok(mut res) = results_w.lock() {
@@ -447,7 +438,6 @@ fn run_parallel_search(
                     }
                 }
 
-                // Time-throttled UI snapshot flush (at most every 120ms)
                 let should_flush = last_flush_w
                     .try_lock()
                     .map(|mut t| {

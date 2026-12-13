@@ -7,10 +7,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 
-// ============================================================
-// 1. Folder Size & Disk Usage Bar (Mini WizTree)
-// ============================================================
-
 #[derive(Clone, Debug, Default)]
 pub struct FolderSizesSnapshot {
     pub sizes: HashMap<PathBuf, u64>,
@@ -93,10 +89,6 @@ fn dir_size_cancellable(root: &Path, cancel: &AtomicBool) -> u64 {
     }
     total
 }
-
-// ============================================================
-// 2. Git Status Integration (Branch + Per-File Badges)
-// ============================================================
 
 #[derive(Clone, Debug, Default)]
 pub struct GitStatusInfo {
@@ -198,7 +190,6 @@ fn query_git_status(dir: &Path) -> Option<GitStatusInfo> {
         let full = repo_root.join(rel.replace('/', "\\"));
         info.file_badges.insert(full.clone(), badge);
 
-        // Also mark immediate parent folders inside repo as modified
         let mut cur = full.parent();
         while let Some(p) = cur {
             if !p.starts_with(&repo_root) || p == repo_root {
@@ -211,10 +202,6 @@ fn query_git_status(dir: &Path) -> Option<GitStatusInfo> {
 
     Some(info)
 }
-
-// ============================================================
-// 3. Async File Hash Job (SHA-256 & MD5)
-// ============================================================
 
 pub struct HashJob {
     pub path: PathBuf,
@@ -253,10 +240,6 @@ impl HashJob {
         }
     }
 }
-
-// ============================================================
-// 7. Async Properties Extra Tabs (Sharing, Security ACL, Previous Versions)
-// ============================================================
 
 #[derive(Clone, Debug, Default)]
 pub struct SecurityEntry {
@@ -333,7 +316,6 @@ fn query_properties_extra(path: &Path) -> PropertiesExtraInfo {
     let computer_name = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "THIS-PC".to_string());
     let path_str = path.display().to_string();
 
-    // 1. Security ACLs via icacls (fast native Windows binary, ~20ms)
     let mut acl_entries = Vec::new();
     if let Some(icacls_out) = run_cmd_hidden("icacls", &[&path_str]) {
         for (i, line) in icacls_out.lines().enumerate() {
@@ -373,7 +355,6 @@ fn query_properties_extra(path: &Path) -> PropertiesExtraInfo {
         }
     }
 
-    // 2. Owner, SMB Share status, and Volume Shadow Copies in one quick hidden PowerShell call
     let escaped = path_str.replace('\'', "''");
     let ps_script = format!(
         "$p = '{0}'; \
@@ -426,10 +407,6 @@ fn query_properties_extra(path: &Path) -> PropertiesExtraInfo {
         previous_versions,
     }
 }
-
-// ============================================================
-// 6. Async Folder Stats Job (for RFE Properties Dialog)
-// ============================================================
 
 #[derive(Clone, Debug, Default)]
 pub struct FolderStatsSnapshot {
@@ -525,10 +502,6 @@ impl Drop for PropertiesSizeJob {
     }
 }
 
-// ============================================================
-// 5. Async Background Archive Job (Compress & Extract)
-// ============================================================
-
 pub struct ArchiveJob {
     pub label: String,
     result: Arc<Mutex<Option<Result<PathBuf, String>>>>,
@@ -593,10 +566,6 @@ impl ArchiveJob {
     }
 }
 
-// ============================================================
-// 4. Bulk / Batch Rename Planner
-// ============================================================
-
 #[derive(Clone, Debug)]
 pub struct BulkRenameConfig {
     pub find: String,
@@ -630,7 +599,6 @@ impl BulkRenameConfig {
             .map(|e| format!(".{}", e.to_string_lossy()))
             .unwrap_or_default();
 
-        // If Find is empty and Replace is filled, replace the entire base name!
         let mut base = if !self.find.is_empty() {
             stem.replace(&self.find, &self.replace)
         } else if !self.replace.is_empty() {
@@ -652,10 +620,6 @@ impl BulkRenameConfig {
         format!("{}{}", base, ext)
     }
 }
-
-// ============================================================
-// 5. Async MTP / Portable Devices Scanner (Android / iPhone / Camera)
-// ============================================================
 
 pub struct PortableDevicesJob {
     result: Arc<Mutex<Option<Vec<fs_ops::PortableDevice>>>>,

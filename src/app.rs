@@ -329,36 +329,26 @@ pub struct RfeApp {
     search_version: u64,
     search_scanned: usize,
     search_running: bool,
-    // 1. Dual-Pane Split View
     split_view: bool,
     secondary_dir: PathBuf,
     secondary_entries: Vec<FileEntry>,
     secondary_selected: Option<usize>,
-    // 2. Folder Size Calculator (toggleable via Sizes button)
     show_folder_sizes: bool,
     folder_size_job: Option<FolderSizeJob>,
     folder_sizes: FolderSizesSnapshot,
-    // 3. Quick Look (Spacebar)
     quick_look_open: bool,
-    // 4. Bulk / Batch Rename
     bulk_rename: Option<BulkRenameModalState>,
-    // 5. Instant File Hash (SHA-256 & MD5)
     hash_job: Option<HashJob>,
     hash_display: Option<HashDisplay>,
-    // 6. Git Status Badge
     git_job: Option<GitStatusJob>,
     git_status: Option<GitStatusInfo>,
-    // 7. Async Archive Job (Compress / Extract without UI freeze)
     archive_job: Option<ArchiveJob>,
-    // 8. Custom RFE Dark Fluent Properties Modal
     properties_modal: Option<PropertiesModalState>,
     properties_size_job: Option<PropertiesSizeJob>,
     properties_extra_job: Option<PropertiesExtraJob>,
-    // 9. Undo stack, Color Tags, and Recycle Bin
     undo_stack: Vec<UndoAction>,
     color_tags: HashMap<PathBuf, ColorTag>,
     recycle_items: Vec<RecycleItem>,
-    // 10. This PC view options & USB/MTP hot-plug tracking
     this_pc_sort: ThisPcSort,
     this_pc_sort_asc: bool,
     this_pc_group_by: bool,
@@ -486,7 +476,6 @@ impl RfeApp {
         app.reload_secondary();
         app.reset_watcher();
 
-        // Background ticker: polls real-time DirWatcher, video thumbnail cache, and transfer progress
         cx.spawn(async move |weak, cx| loop {
             cx.background_executor()
                 .timer(Duration::from_millis(200))
@@ -500,7 +489,6 @@ impl RfeApp {
         })
         .detach();
 
-        // Auto-trim working-set RAM when window loses focus / is minimized
         cx.observe_window_activation(window, |_this, window, _cx| {
             if !window.is_window_active() {
                 std::thread::spawn(|| {
@@ -511,7 +499,6 @@ impl RfeApp {
         })
         .detach();
 
-        // One-shot post-startup memory trim after initial GPU/UI allocations settle
         std::thread::spawn(|| {
             std::thread::sleep(Duration::from_millis(2500));
             crate::thumbnails::trim_process_memory();
@@ -523,7 +510,6 @@ impl RfeApp {
     fn poll_background_events(&mut self, cx: &mut Context<Self>) {
         let mut changed = false;
 
-        // 1. Real-time file watcher auto-refresh (only when not actively displaying search results)
         if self.tab().filter_query.trim().is_empty() {
             if let Some(watcher) = &self.watcher {
                 if watcher.take_dirty() {
@@ -533,7 +519,6 @@ impl RfeApp {
             }
         }
 
-        // 1b. Async streaming background search
         if let Some(job) = &self.active_search {
             let snap = job.snapshot();
             if snap.version != self.search_version {
@@ -552,12 +537,10 @@ impl RfeApp {
             }
         }
 
-        // 2. Async native video thumbnails ready
         if self.thumbnails.take_updated() {
             changed = true;
         }
 
-        // 3. Background Copy/Move transfer progress
         if let Some(job) = &self.active_transfer {
             let snap = job.snapshot();
             let done = snap.finished;
@@ -591,7 +574,6 @@ impl RfeApp {
             }
         }
 
-        // 4. Folder size calculator (Mini WizTree)
         if let Some(job) = &self.folder_size_job {
             let snap = job.snapshot();
             if snap.version != self.folder_sizes.version {
@@ -604,7 +586,6 @@ impl RfeApp {
             }
         }
 
-        // 5. Git status background check
         if let Some(job) = &self.git_job {
             if let Some(res) = job.take_if_ready() {
                 self.git_status = res;
@@ -613,7 +594,6 @@ impl RfeApp {
             }
         }
 
-        // 6. Instant file hash (SHA-256 & MD5)
         if let Some(job) = &self.hash_job {
             if let Some(res) = job.take_if_ready() {
                 let path = job.path.clone();
@@ -626,7 +606,6 @@ impl RfeApp {
             }
         }
 
-        // 7. Async background archive compress/extract
         if let Some(job) = &self.archive_job {
             if let Some(res) = job.take_if_ready() {
                 self.archive_job = None;
@@ -647,7 +626,6 @@ impl RfeApp {
             }
         }
 
-        // 8. Custom Properties Modal live folder size & file/folder count
         if let Some(job) = &self.properties_size_job {
             let snap = job.snapshot();
             if let Some(modal) = &mut self.properties_modal {
@@ -664,7 +642,6 @@ impl RfeApp {
             }
         }
 
-        // 8b. Custom Properties Modal Sharing / Security / Previous Versions data
         if let Some(job) = &self.properties_extra_job {
             if let Some(info) = job.take_if_ready() {
                 if let Some(modal) = &mut self.properties_modal {
@@ -675,7 +652,6 @@ impl RfeApp {
             }
         }
 
-        // 9. Hot-plug USB / Drive auto-detection (instant Win32 bitmask check)
         let current_mask = fs_ops::logical_drives_mask();
         if current_mask != self.last_drives_mask {
             self.last_drives_mask = current_mask;
@@ -693,7 +669,6 @@ impl RfeApp {
             changed = true;
         }
 
-        // 10. MTP / Portable devices (Android / iPhone / Camera) background scan
         if let Some(job) = &self.portable_job {
             if let Some(devices) = job.take_if_ready() {
                 self.portable_job = None;
@@ -709,7 +684,6 @@ impl RfeApp {
             self.last_portable_scan = Instant::now();
         }
 
-        // 10b. Async MTP directory listing
         if let Some(job) = &self.portable_list_job {
             if let Some(res) = job.take_if_ready() {
                 let ver = job.version;
@@ -753,7 +727,6 @@ impl RfeApp {
             }
         }
 
-        // 10c. Async MTP file open / copy to Downloads
         if let Some(job) = &self.portable_extract_job {
             if let Some(res) = job.take_if_ready() {
                 let open_after = job.open_after;
@@ -1766,7 +1739,6 @@ impl RfeApp {
             self.set_error("Another file transfer is already in progress");
             return;
         }
-        // Filter out no-op moves into the same parent directory
         let filtered: Vec<PathBuf> = if is_move {
             sources
                 .into_iter()
@@ -1789,7 +1761,6 @@ impl RfeApp {
             self.set_error("Open a folder to paste items");
             return;
         };
-        // Check Windows OS clipboard (CF_HDROP) first so files copied from Explorer/Desktop paste directly!
         if let Some((os_paths, is_cut)) = clipboard_win::get_clipboard_files() {
             if is_cut {
                 self.clipboard = None;
@@ -1875,7 +1846,6 @@ impl RfeApp {
         let key = event.keystroke.key.as_str();
         let mods = event.keystroke.modifiers;
 
-        // Handle keyboard inside custom Properties Modal
         if let Some(modal) = &mut self.properties_modal {
             match key {
                 "escape" => {
@@ -1921,7 +1891,6 @@ impl RfeApp {
             }
         }
 
-        // Close Quick Look with Esc / Space
         if self.quick_look_open {
             if key == "escape" || key == "space" {
                 self.quick_look_open = false;
@@ -1930,7 +1899,6 @@ impl RfeApp {
             return;
         }
 
-        // Typing inside Bulk Rename Modal
         if let Some(modal) = &mut self.bulk_rename {
             match key {
                 "escape" => {
@@ -2295,7 +2263,6 @@ impl RfeApp {
         }
     }
 
-    // 1. RFE Top Bento Dock (Brand + Pill Tabs + View Switches)
     fn render_tab_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let in_folder = self.tab().current_dir().is_some();
 
@@ -2518,7 +2485,6 @@ impl RfeApp {
             .child(view_toggles)
     }
 
-    // 2. Windows 11 Navigation + Address Bar + Search Box
     fn render_nav_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let can_back = !self.tab().history_back.is_empty();
         let can_fwd = !self.tab().history_forward.is_empty();
@@ -3246,7 +3212,6 @@ impl RfeApp {
             .into_any_element()
     }
 
-    // 4. Windows 11 Left Navigation Pane (Quick Access + Pinned + This PC + Drives, all Drop targets!)
     fn render_sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let current_loc = &self.tab().location;
 
@@ -3265,7 +3230,6 @@ impl RfeApp {
             ));
         }
 
-        // User-pinned folders
         for (i, pin_path) in self.pinned_folders.iter().enumerate() {
             let active = current_loc == &TabLocation::Folder(pin_path.clone());
             let label = pin_path
@@ -3515,7 +3479,6 @@ impl RfeApp {
             .h_full()
             .gap(px(8.0))
             .child(
-                // Bento Card 1: Places
                 div()
                     .id("bento-places-scroll")
                     .flex()
@@ -3541,7 +3504,6 @@ impl RfeApp {
                     .child(quick_list),
             )
             .child(
-                // Bento Card 2: Storage (This PC + Drives)
                 div()
                     .flex()
                     .flex_col()
@@ -3564,7 +3526,6 @@ impl RfeApp {
                     .child(drive_list),
             )
             .child(
-                // Bento Card 3: Tags & Recycle Bin
                 div()
                     .flex()
                     .flex_col()
@@ -3921,7 +3882,6 @@ impl RfeApp {
         bar.into_any_element()
     }
 
-    // 5. Center Content Area (Recycle Bin, This PC, Details View, or Icons View)
     fn render_content_area(&self, cx: &mut Context<Self>) -> AnyElement {
         let is_searching = !self.tab().filter_query.trim().is_empty();
         if !is_searching {
@@ -3976,7 +3936,6 @@ impl RfeApp {
         }
     }
 
-    // Dedicated Windows 11 "Recycle Bin" View (Restore, Delete Permanently, Empty Recycle Bin)
     fn render_recycle_bin_view(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let mut list = div()
             .id("recycle-list-scroll")
@@ -4209,7 +4168,6 @@ impl RfeApp {
             .child(list)
     }
 
-    // Dedicated Windows 11 "This PC" View with Drive Capacity Progress Bars
     fn render_this_pc_view(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let mut drives = self.drives_detailed.clone();
         drives.sort_by(|a, b| {
@@ -4388,7 +4346,6 @@ impl RfeApp {
                             .overflow_hidden()
                             .child(title_row)
                             .child(
-                                // Storage progress bar
                                 div()
                                     .w(px(166.0))
                                     .h(px(10.0))
@@ -5100,7 +5057,6 @@ impl RfeApp {
         grid
     }
 
-    // 6. Windows 11 Right Details & Preview Pane
     fn render_details_pane(&self, cx: &mut Context<Self>) -> AnyElement {
         if !self.show_details {
             return div().into_any_element();
@@ -5397,7 +5353,6 @@ impl RfeApp {
             )
     }
 
-    // 7. Floating Windows 11 Context Menu (Modern + "Show more options" Classic Menu)
     fn render_this_pc_context_menu(
         &self,
         mut panel: gpui::Stateful<gpui::Div>,
@@ -5608,7 +5563,6 @@ impl RfeApp {
             f
         };
 
-        // 1. View > submenu
         let view_flyout = make_flyout_shell(open_left)
             .child(self.ctx_row(
                 "ctx-pc-view-tiles",
@@ -5655,7 +5609,6 @@ impl RfeApp {
                 }),
             ));
 
-        // 2. Sort by > submenu
         let sort_flyout = make_flyout_shell(open_left)
             .child(self.ctx_row(
                 "ctx-pc-sort-name",
@@ -5744,7 +5697,6 @@ impl RfeApp {
                 }),
             ));
 
-        // 3. Group by > submenu
         let group_flyout = make_flyout_shell(open_left)
             .child(self.ctx_row(
                 "ctx-pc-group-type",
@@ -5930,7 +5882,6 @@ impl RfeApp {
             .flex_col()
             .gap(px(2.0));
 
-        // Empty-area right-click menu
         let Some(entry) = target_entry else {
             if self.tab().location == TabLocation::ThisPc {
                 return self.render_this_pc_context_menu(panel, menu, menu_w, pos_x, f32::from(vp.width), cx);
@@ -5958,7 +5909,6 @@ impl RfeApp {
             return panel.into_any_element();
         };
 
-        // MTP Portable Device item right-click menu
         if let TabLocation::Portable {
             device_name,
             parse_path,
@@ -6040,7 +5990,6 @@ impl RfeApp {
         let open_left = pos_x + menu_w + 170.0 > f32::from(vp.width);
         let is_archive = entry.is_archive();
 
-        // === CLASSIC EXPANDED MENU ("Show more options" - Image 2) ===
         if menu.show_more {
             panel = panel.child(self.ctx_row(
                 "ctx-c-open",
@@ -6215,7 +6164,6 @@ impl RfeApp {
             return panel.into_any_element();
         }
 
-        // === MODERN WINDOWS 11 CONTEXT MENU ===
         let mut action_bar = div()
             .flex()
             .items_center()
@@ -6808,7 +6756,6 @@ impl RfeApp {
             }))
     }
 
-    // 8. Floating Background Copy/Move & Archive Progress Card
     fn render_transfer_overlay(&self, cx: &mut Context<Self>) -> AnyElement {
         if let Some(job) = &self.archive_job {
             return div()
@@ -6927,7 +6874,6 @@ impl RfeApp {
             .into_any_element()
     }
 
-    // 9. Windows 11 Bottom Status Bar
     fn render_status_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let total_items = if self.tab().location == TabLocation::ThisPc {
             format!("{} drives", self.drives_detailed.len())
@@ -7161,7 +7107,6 @@ impl RfeApp {
         section
     }
 
-    // Dual-Pane Secondary Explorer Pane (supports full Drag & Drop between panes!)
     fn render_secondary_pane(&self, cx: &mut Context<Self>) -> AnyElement {
         if !self.split_view {
             return div().into_any_element();
@@ -7367,7 +7312,6 @@ impl RfeApp {
             .into_any_element()
     }
 
-    // Quick Look Modal (Spacebar ala macOS Finder)
     fn render_quick_look_modal(&self, cx: &mut Context<Self>) -> AnyElement {
         if !self.quick_look_open {
             return div().into_any_element();
@@ -7549,7 +7493,6 @@ impl RfeApp {
             .into_any_element()
     }
 
-    // Bulk / Batch Rename Modal
     fn render_bulk_rename_modal(&self, cx: &mut Context<Self>) -> AnyElement {
         let Some(modal) = &self.bulk_rename else {
             return div().into_any_element();
@@ -7814,7 +7757,6 @@ impl RfeApp {
             .into_any_element()
     }
 
-    // Custom Dark Fluent Properties Modal (replaces legacy white Win32 dialog)
     fn render_properties_modal(&self, cx: &mut Context<Self>) -> AnyElement {
         let Some(modal) = &self.properties_modal else {
             return div().into_any_element();
@@ -8157,7 +8099,6 @@ impl RfeApp {
                     .flex_col()
                     .gap(px(10.0))
                     .child(
-                        // Group Box 1: Network File and Folder Sharing
                         div()
                             .flex()
                             .flex_col()
@@ -8229,7 +8170,6 @@ impl RfeApp {
                             ),
                     )
                     .child(
-                        // Group Box 2: Advanced Sharing
                         div()
                             .flex()
                             .flex_col()
@@ -8280,7 +8220,6 @@ impl RfeApp {
                             ),
                     )
                     .child(
-                        // Group Box 3: Password Protection
                         div()
                             .flex()
                             .flex_col()
@@ -8614,7 +8553,6 @@ impl RfeApp {
                     .flex_col()
                     .gap(px(10.0))
                     .child(
-                        // Group Box 1: What kind of folder do you want?
                         div()
                             .flex()
                             .flex_col()
@@ -8651,7 +8589,6 @@ impl RfeApp {
                             )),
                     )
                     .child(
-                        // Group Box 2: Folder icons & Quick access
                         div()
                             .flex()
                             .flex_col()

@@ -88,8 +88,6 @@ impl ThumbnailManager {
         self.updated.swap(false, Ordering::AcqRel)
     }
 
-    /// Clears in-memory thumbnail mappings and pending queue when changing folders
-    /// so RAM does not accumulate across large media directories.
     pub fn clear_cache(&self) {
         if let Ok(mut map) = self.cache.lock() {
             map.clear();
@@ -102,7 +100,6 @@ impl ThumbnailManager {
     }
 }
 
-/// Asks Windows to trim unused working-set RAM pages (equivalent to EmptyWorkingSet).
 #[cfg(target_os = "windows")]
 pub fn trim_process_memory() {
     use windows::Win32::System::Threading::{GetCurrentProcess, SetProcessWorkingSetSize};
@@ -154,7 +151,6 @@ fn extract_shell_thumbnail(src: &Path, dst_png: &Path) -> bool {
         };
 
     let size = SIZE { cx: 256, cy: 256 };
-    // Try thumbnail first (for videos, SVG, PDF, Office docs), then fall back to native Windows Shell icon (for EXE, LNK, ZIP, etc.)
     let hbitmap = match unsafe {
         factory.GetImage(size, SIIGBF_THUMBNAILONLY | SIIGBF_BIGGERSIZEOK)
     }
@@ -186,7 +182,7 @@ fn extract_shell_thumbnail(src: &Path, dst_png: &Path) -> bool {
         bmiHeader: BITMAPINFOHEADER {
             biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
             biWidth: bmp.bmWidth,
-            biHeight: -bmp.bmHeight, // top-down DIB
+            biHeight: -bmp.bmHeight,
             biPlanes: 1,
             biBitCount: 32,
             biCompression: BI_RGB.0,
@@ -225,8 +221,6 @@ fn extract_shell_thumbnail(src: &Path, dst_png: &Path) -> bool {
         return false;
     }
 
-    // Convert BGRA -> RGBA. Only force opaque alpha if the entire bitmap has alpha == 0
-    // (some video thumbnail codecs output 0 alpha for opaque frames, whereas shell icons use real alpha).
     let all_alpha_zero = pixels.chunks_exact(4).all(|px| px[3] == 0);
     for px in pixels.chunks_exact_mut(4) {
         px.swap(0, 2);

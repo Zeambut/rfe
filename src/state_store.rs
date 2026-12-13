@@ -4,10 +4,6 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-// ============================================================
-// 1. Color Tags (ala macOS Finder)
-// ============================================================
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ColorTag {
     Red,
@@ -110,10 +106,6 @@ pub fn save_color_tags(tags: &HashMap<PathBuf, ColorTag>) {
     let _ = fs::write(dir.join("tags.txt"), lines.join("\n"));
 }
 
-// ============================================================
-// 2. Session Restore (Tabs + View Mode + Details Pane)
-// ============================================================
-
 #[derive(Clone, Debug)]
 pub struct SavedSession {
     pub tabs: Vec<String>,
@@ -179,10 +171,6 @@ pub fn save_session(tabs: &[String], active_tab: usize, view_mode: ViewMode, sho
     }
     let _ = fs::write(dir.join("session.txt"), lines.join("\n"));
 }
-
-// ============================================================
-// 3. Recycle Bin (via trash::os_limited)
-// ============================================================
 
 #[derive(Clone, Debug)]
 pub struct RecycleItem {
@@ -280,7 +268,6 @@ pub fn empty_recycle_bin() -> Result<(), String> {
         if hr.is_ok() {
             return Ok(());
         }
-        // Fallback to trash crate if native Shell API returned an error
         let all = trash::os_limited::list().map_err(|e| e.to_string())?;
         if all.is_empty() {
             return Ok(());

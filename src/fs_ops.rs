@@ -604,7 +604,6 @@ pub fn eject_drive(letter: &str) -> Result<(), String> {
     }
 }
 
-/// Detect MTP / PTP portable devices (Android phones, iPhones, cameras) via Windows Shell Namespace(17) ("This PC").
 pub fn list_portable_devices() -> Vec<PortableDevice> {
     #[cfg(target_os = "windows")]
     {
@@ -654,7 +653,6 @@ if ($pc) {
     }
 }
 
-/// List folders & files inside an MTP/PTP portable device via Windows Shell COM (`Shell.Application`).
 pub fn list_portable_directory(
     device_name: &str,
     device_parse_path: &str,
@@ -802,7 +800,6 @@ foreach ($it in $target.Items()) {{
     }
 }
 
-/// Copy a single file or folder from an MTP portable device to a local destination directory via Shell COM CopyHere.
 pub fn extract_portable_item(
     device_parse_path: &str,
     sub_path: &[String],
@@ -887,7 +884,6 @@ $dest.CopyHere($found, 20)
         if extracted.exists() {
             Ok(extracted)
         } else {
-            // Some MTP items don't include extension in Name until copied; try matching prefix
             if let Ok(rd) = fs::read_dir(dest_dir) {
                 for ent in rd.flatten() {
                     let fname = ent.file_name().to_string_lossy().to_string();
@@ -960,7 +956,6 @@ pub fn read_directory(
         &mut seen_names,
     )?;
 
-    // On Windows, native File Explorer merges C:\Users\Public\Desktop into the user's Desktop
     #[cfg(target_os = "windows")]
     if let Some(user_desktop) = dirs::desktop_dir() {
         if dir == user_desktop {
@@ -984,7 +979,6 @@ pub fn read_directory(
 
 pub fn sort_entries(entries: &mut [FileEntry], sort_by: &SortColumn, sort_asc: bool) {
     entries.sort_by(|a, b| {
-        // Folders always come before files
         match (a.is_dir, b.is_dir) {
             (true, false) => return std::cmp::Ordering::Less,
             (false, true) => return std::cmp::Ordering::Greater,
@@ -1023,8 +1017,6 @@ fn collect_dir_entries(
             continue;
         }
 
-        // Use symlink_metadata first so reparse points (like OneDrive) & junctions never fail,
-        // and fall back to metadata() for resolved target info.
         let sym_meta = fs::symlink_metadata(&path).ok();
         let target_meta = entry.metadata().ok();
         let meta = target_meta.as_ref().or(sym_meta.as_ref());
@@ -1093,8 +1085,6 @@ pub fn is_protected_os_entry(meta: Option<&fs::Metadata>) -> bool {
             const FILE_ATTRIBUTE_HIDDEN: u32 = 0x2;
             const FILE_ATTRIBUTE_SYSTEM: u32 = 0x4;
             let attrs = m.file_attributes();
-            // Protected operating system files in Windows have BOTH HIDDEN and SYSTEM flags
-            // (e.g. NTUSER.DAT, desktop.ini, $Recycle.Bin, legacy junctions).
             return (attrs & FILE_ATTRIBUTE_HIDDEN) != 0 && (attrs & FILE_ATTRIBUTE_SYSTEM) != 0;
         }
         false
@@ -1113,8 +1103,6 @@ pub fn is_hidden_entry(name: &str, meta: Option<&fs::Metadata>) -> bool {
         let _ = name;
         if let Some(m) = meta {
             const FILE_ATTRIBUTE_HIDDEN: u32 = 0x2;
-            // Match Windows File Explorer: only FILE_ATTRIBUTE_HIDDEN hides items.
-            // Dot-files (.git, .vscode, .cargo) and SYSTEM-only folders are visible by default.
             return (m.file_attributes() & FILE_ATTRIBUTE_HIDDEN) != 0;
         }
         false
@@ -1356,7 +1344,6 @@ pub fn compress_items(
         .unwrap_or_else(|| "Archive".to_string());
     let out_path = unique_destination(dest_dir, &format!("{}.{}", base_name, format.ext()));
 
-    // Prefer 7z.exe for .7z if installed (fastest + best compression)
     if format == ArchiveFormat::SevenZip {
         if let Some(seven_z) = find_7z_exe() {
             let mut args = vec!["a".to_string(), out_path.display().to_string()];
@@ -1368,7 +1355,6 @@ pub fn compress_items(
         }
     }
 
-    // Native Windows 11 bsdtar (libarchive) supports .zip, .7z, .tar, .tar.gz, .tar.bz2, .tar.zst
     let mut args = vec![
         "-a".to_string(),
         "-c".to_string(),
@@ -1389,7 +1375,6 @@ pub fn extract_archive_here(archive_path: &Path) -> Result<PathBuf, String> {
         .parent()
         .ok_or_else(|| "Invalid archive path".to_string())?;
 
-    // Strip compound extensions like .tar.gz / .tar.bz2 / .tar.zst cleanly
     let file_name = archive_path
         .file_name()
         .map(|n| n.to_string_lossy().to_string())
@@ -1469,7 +1454,6 @@ pub fn list_archive_directory(
     sort_by: &SortColumn,
     sort_asc: bool,
 ) -> Result<Vec<FileEntry>, String> {
-    // Raw entries: (normalized_forward_slash_path, is_dir, size)
     let raw: Vec<(String, bool, u64)> = if let Some(seven_z) = find_7z_exe() {
         let out = run_hidden_output(
             seven_z,
@@ -1523,7 +1507,6 @@ pub fn list_archive_directory(
         }
 
         if let Some((first, _)) = rest.split_once('/') {
-            // Synthesize intermediate folder
             children
                 .entry(first.to_string())
                 .and_modify(|e| e.0 = true)
@@ -1568,7 +1551,6 @@ pub fn list_archive_directory(
 
             FileEntry {
                 name,
-                // Store relative inner archive path in `path` for virtual archive entries
                 path: PathBuf::from(inner_full),
                 is_dir,
                 is_hidden: false,
