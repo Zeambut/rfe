@@ -1,6 +1,14 @@
 # RFE - Rust File Explorer
 
-A fast, GPU-accelerated File Explorer built with **Rust** and **GPUI (`0.3.0`)**.
+A fast, ultra-lightweight GPU-accelerated File Explorer for Windows built with **Rust** and **GPUI (`0.3.0`)**.
+
+## Screenshots
+
+![RFE Main Window](assets/screenshots/rfe_main.png)
+
+### Ultra-Lightweight Footprint (0.1% CPU, 1.9 MB RAM)
+
+![RFE Resource Usage](assets/screenshots/rfe_resource_usage.png)
 
 ## Features
 
